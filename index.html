@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How Much to Bet</title>
+<style>
+:root{color-scheme:dark;--bg:#101419;--panel:#181e25;--edge:#303a45;--text:#eaf1f6;--muted:#aab8c5;--green:#6de5b7;--blue:#8ebcff;--orange:#ffb774}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px system-ui,sans-serif}main{max-width:1320px;margin:auto;padding:30px clamp(16px,4vw,56px) 50px}header{border-bottom:1px solid var(--edge);padding:12px 0 26px;margin-bottom:24px}h1{font-size:clamp(2.5rem,6vw,4.5rem);letter-spacing:-.07em;line-height:1;margin:0 0 12px}h2{font-size:1.12rem;margin:0 0 12px}p{color:var(--muted);margin:0;line-height:1.55}.layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:18px;align-items:start}.panel{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:18px;min-width:0}form{display:grid;gap:12px}.inputs{display:grid;grid-template-columns:1fr 1fr;gap:10px}label{display:block;font-size:.875rem;color:var(--muted)}input,button{font:inherit;border-radius:8px}input{display:block;margin-top:5px;width:100%;border:1px solid #435363;background:#10161d;color:var(--text);padding:8px;font-variant-numeric:tabular-nums}button{padding:9px 13px;border:1px solid #526575;background:#24323c;color:var(--text);cursor:pointer;font-weight:650}button.primary{background:var(--green);border-color:var(--green);color:#0c2820}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid var(--blue);outline-offset:3px}.stack{display:grid;gap:14px}.cards,.plots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.plots{grid-template-columns:repeat(2,minmax(0,1fr))}.card{border-top:3px solid var(--accent);font-variant-numeric:tabular-nums}.card strong{display:block;font-size:clamp(1.15rem,3vw,1.9rem);letter-spacing:-.04em;margin:4px 0}.card p,.note,.legend{font-size:.875rem}.caption{margin-bottom:8px}.chart{width:100%;height:auto;display:block;overflow:visible}.legend{display:flex;flex-wrap:wrap;gap:7px 16px;color:var(--muted);margin-top:8px}.key::before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--accent);margin-right:6px}.bar{display:flex;justify-content:space-between;gap:10px;align-items:start}.bar button{white-space:nowrap}.tablewrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.875rem;text-align:right;font-variant-numeric:tabular-nums}th,td{padding:10px 8px;border-bottom:1px solid var(--edge);white-space:nowrap}th{color:var(--muted);font-weight:600}th:first-child,td:first-child{text-align:left}.note{margin-top:10px}#status{font-size:.875rem}#status.error{color:var(--orange)}[hidden]{display:none!important}@media(max-width:900px){.plots{grid-template-columns:1fr}}@media(max-width:650px){.layout{grid-template-columns:1fr}.cards{gap:6px}.card{padding:10px}.bar{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>How Much to Bet</h1><p>Compare how three bet sizes compound on the same coin flips.</p></header>
+<div class="layout">
+<aside class="panel">
+<form id="setup">
+<h2>Simulation inputs</h2>
+<div class="inputs">
+<label>Win payout<input name="win" type="number" min=".01" max="10000" step="any" value="6" required></label>
+<label>Loss amount<input name="loss" type="number" min=".01" max="10000" step="any" value="5" required></label>
+</div>
+<label>Win probability (%)<input name="prob" type="number" min="0" max="100" step="any" value="50" required></label>
+<label>Starting wealth ($)<input name="wealth" type="number" min=".01" max="1000000000" step="any" value="50" required></label>
+<div class="inputs">
+<label>Flips<input name="flips" type="number" min="1" max="2000" value="100" required></label>
+<label>Trials<input name="trials" type="number" min="1" max="20000" value="1000" required></label>
+</div>
+<button class="primary" type="submit">Play simulation</button>
+<p id="status" role="status">Uses up to 5 million simulated flips per run.</p>
+</form>
+</aside>
+<section id="empty" class="panel"><h2>Simulation results</h2><p>Press Play simulation to see the wealth paths and paired results.</p></section>
+<div id="results" class="stack" hidden>
+<div id="cards" class="cards"></div>
+<section class="panel">
+<div class="bar"><div><h2>Wealth on one trial</h2><p id="trialLabel" class="caption"></p></div><button id="random" type="button">Random trial</button></div>
+<div id="wealthChart"></div><div id="pathLegend" class="legend"></div>
+</section>
+<div class="plots">
+<section class="panel"><h2>Average log growth over time</h2><p class="caption">Mean per-flip growth across simulated trials. Dashed lines show theoretical expectations.</p><div id="growthChart"></div></section>
+<section class="panel"><h2>Expected log growth by bet size</h2><p class="caption" id="optimum"></p><div id="curveChart"></div><div id="curveLegend" class="legend"></div></section>
+</div>
+<section class="panel"><h2>Paired statistical results</h2>
+<div class="tablewrap"><table><thead><tr><th scope="col">Comparison</th><th scope="col">Wilcoxon W⁺</th><th scope="col">p-value</th><th scope="col">Rank-biserial</th><th scope="col">Median advantage</th><th scope="col">Kelly wins</th></tr></thead><tbody id="statistics"></tbody></table></div>
+<p class="note">One-sided tests of paired per-flip log growth use a normal approximation with tie correction. A p-value below 0.05 is significant per comparison. Median advantage is in percentage points.</p></section>
+</div>
+</div>
+</main>
+<script>
+'use strict';
+
+const strategies = [
+  {name:'Kelly', color:'#6de5b7'},
+  {name:'Under-sized', color:'#8ebcff'},
+  {name:'Over-sized', color:'#ffb774'}
+];
+const byId = id => document.getElementById(id);
+const percent = (value, digits = 3) => (100 * value).toFixed(digits) + '%';
+const amount = value => value >= 1e6 || value < .01
+  ? '$' + value.toExponential(2) : '$' + value.toLocaleString('en-US', {maximumFractionDigits:2});
+const logGrowth = (wins, rounds, rates) =>
+  ((wins ? wins * rates.win : 0) + (rounds > wins ? (rounds - wins) * rates.loss : 0)) / rounds;
+const legend = () => strategies.map(s =>
+  '<span class="key" style="--accent:' + s.color + '">' + s.name + '</span>').join('');
+let current;
+let selectedTrial = 0;
+
+function signedRank(differences) {
+  const ranked = differences.map(value => Math.round(value * 1e12) / 1e12)
+    .filter(value => value !== 0).sort((a,b) => Math.abs(a) - Math.abs(b));
+  const n = ranked.length;
+  if (!n) return {w:0, p:null, effect:null};
+  let w = 0, sumSquares = 0;
+  for (let start = 0; start < n;) {
+    let end = start + 1;
+    while (end < n && Math.abs(ranked[end]) === Math.abs(ranked[start])) end++;
+    const rank = (start + 1 + end) / 2;
+    sumSquares += (end - start) * rank ** 2;
+    for (let i = start; i < end; i++) if (ranked[i] > 0) w += rank;
+    start = end;
+  }
+  const total = n * (n + 1) / 2;
+  const z = (w - total / 2) / (Math.sqrt(sumSquares) / 2);
+  const absZ = Math.abs(z);
+  const t = 1 / (1 + .2316419 * absZ);
+  const tail = Math.exp(-(absZ ** 2) / 2) * t;
+  const p = tail / Math.sqrt(2 * Math.PI) *
+    (.319381530 + t * (-.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+  return {w, p:z >= 0 ? p : 1 - p, effect:2 * w / total - 1};
+}
+
+function simulate({win,loss,prob,wealth,flips,trials}) {
+  const p = prob / 100;
+  const b = win / loss;
+  const kelly = Math.max(0, p - (1 - p) / b);
+  const fractions = [kelly, kelly / 5, Math.max(kelly, Math.min(2 * kelly, .999))];
+  const rates = fractions.map(f => ({win:Math.log1p(b * f), loss:Math.log1p(-f)}));
+  const paths = new Uint8Array(trials * flips);
+  const winsAtRound = new Float64Array(flips);
+  const finalWins = new Uint16Array(trials);
+  for (let trial = 0; trial < trials; trial++) {
+    for (let flip = 0; flip < flips; flip++) {
+      const outcome = Number(Math.random() < p);
+      paths[trial * flips + flip] = outcome;
+      winsAtRound[flip] += (finalWins[trial] += outcome);
+    }
+  }
+  return {p,b,wealth,flips,trials,fractions,rates,paths,winsAtRound,finalWins};
+}
+
+function chart(target, series, {xMax,xFormat,yFormat,xLabel,yLabel,points=[]}) {
+  const width = 560, height = 245, left = 82, right = 12, top = 14, bottom = 48;
+  const plotW = width - left - right, plotH = height - top - bottom;
+  let low = Infinity, high = -Infinity;
+  for (const line of [...series,{data:points.map(point => point.data)}]) {
+    for (const [,y] of line.data) {
+      low = Math.min(low,y);
+      high = Math.max(high,y);
+    }
+  }
+  const padding = (high - low) * .08 || Math.max(.00001, Math.abs(high) * .05);
+  low -= padding;
+  high += padding;
+  const px = x => left + x / xMax * plotW;
+  const py = y => top + (high - y) / (high - low) * plotH;
+  let markup = '<svg class="chart" viewBox="0 0 ' + width + ' ' + height +
+    '" role="img" aria-label="' + yLabel + ' by ' + xLabel + '">';
+  const label = (x,y,value,anchor='end') => '<text x="' + x + '" y="' + y +
+    '" text-anchor="' + anchor + '" fill="#aab8c5" font-size="13">' + value + '</text>';
+  for (let i = 0; i <= 4; i++) {
+    const y = top + plotH * i / 4;
+    markup += '<path d="M' + left + ' ' + y + 'h' + plotW + '" stroke="#35414e"/>';
+    markup += label(left - 7,y + 4,yFormat(high - (high - low) * i / 4));
+    const x = xMax * i / 4;
+    markup += label(px(x),top + plotH + 19,xFormat(x),i === 4 ? 'end' : 'middle');
+  }
+  markup += label(left + plotW / 2,height - 5,xLabel,'middle');
+  markup += '<g transform="rotate(-90 12 112)">' + label(12,112,yLabel,'middle') + '</g>';
+  for (const line of series) {
+    const coords = line.data.map(([x,y]) => px(x).toFixed(2) + ',' + py(y).toFixed(2));
+    if (coords.length === 1) {
+      markup += '<circle cx="' + px(line.data[0][0]) + '" cy="' + py(line.data[0][1]) + '" r="4" fill="' + line.color + '"/>';
+    } else {
+      markup += '<polyline fill="none" stroke="' + line.color + '" stroke-width="' + (line.dash ? 1.5 : 2.4) +
+        '" stroke-dasharray="' + (line.dash ? '5 5' : 'none') + '" points="' + coords.join(' ') + '"/>';
+    }
+  }
+  for (const point of points) {
+    markup += '<circle cx="' + px(point.data[0]) + '" cy="' + py(point.data[1]) +
+      '" r="5" stroke="#101419" stroke-width="2" fill="' + point.color + '"><title>' + point.name + '</title></circle>';
+  }
+  byId(target).innerHTML = markup + '</svg>';
+}
+
+function renderTrial() {
+  const {paths, rates, flips, wealth, trials} = current;
+  let wins = 0;
+  const series = rates.map((_, i) => ({color:strategies[i].color,data:[[0,Math.log(wealth)]]}));
+  for (let round = 1; round <= flips; round++) {
+    wins += paths[selectedTrial * flips + round - 1];
+    rates.forEach((rate,i) => series[i].data.push([round, Math.log(wealth) + round * logGrowth(wins,round,rate)]));
+  }
+  byId('trialLabel').textContent = 'Trial ' + (selectedTrial + 1).toLocaleString() + ' of ' +
+    trials.toLocaleString() + ' · ' + wins + ' wins in ' + flips + ' flips';
+  chart('wealthChart',series,{
+    xMax:flips,xFormat:x => Number.isInteger(x) ? x : '',yFormat:y => Math.abs(y) < 690
+      ? amount(Math.exp(y)) : '$10^' + (y / Math.LN10).toFixed(0),
+    xLabel:'Flip',yLabel:'Wealth (log scale)'
+  });
+}
+
+function renderResults() {
+  const {p,b,flips,trials,fractions,rates,winsAtRound,finalWins} = current;
+  const observed = rates.map(rate => Array.from(winsAtRound,(wins,i) =>
+    [i+1,logGrowth(wins / trials,i+1,rate)]));
+  const expected = rate => logGrowth(p,1,rate);
+  byId('cards').innerHTML = strategies.map((s,i) => '<section class="panel card" style="--accent:' +
+    s.color + '"><h2>' + s.name + '</h2><strong>' + percent(fractions[i],2) +
+    '</strong><p>Wealth at risk per flip</p><p>Mean log growth <b>' +
+    percent(observed[i][flips-1][1]) + '</b> / flip</p></section>').join('');
+  byId('pathLegend').innerHTML = legend();
+  renderTrial();
+  chart('growthChart',[
+    ...strategies.map((s,i) => ({color:s.color,dash:true,data:[[0,expected(rates[i])],[flips,expected(rates[i])]]})),
+    ...strategies.map((s,i) => ({color:s.color,data:observed[i]}))
+  ],{xMax:flips,xFormat:x => Number.isInteger(x) ? x : '',yFormat:y => percent(y),
+    xLabel:'Flip',yLabel:'Log growth / flip'});
+  const expectedAt = f => expected({win:Math.log1p(b*f),loss:Math.log1p(-f)});
+  const curveEnd = p === 1 ? 1 : Math.min(.999999,Math.max(.25,1.45 * fractions[2]));
+  const curve = Array.from(new Set([...Array.from({length:201},(_,i) => i/200*curveEnd), ...fractions]))
+    .sort((a,b) => a-b).map(f => [f,expectedAt(f)]);
+  byId('optimum').textContent = 'Kelly maximizes expected log growth at ' +
+    percent(fractions[0],2) + ' of wealth at risk per flip. The optimum yields ' +
+    percent(expected(rates[0])) + ' expected log growth per flip.' +
+    (fractions[2] >= .999 && fractions[0] > 0 ? ' The over-sized stake is limited to 99.9% or the Kelly stake if higher.' : '');
+  chart('curveChart',[{color:'#c8d2dc',data:curve}],{
+    xMax:Math.max(curveEnd,...fractions),xFormat:x => percent(x,0),yFormat:y => percent(y),
+    xLabel:'Wealth at risk per flip',yLabel:'Log growth / flip',
+    points:[...strategies].reverse().map(s => {
+      const i = strategies.indexOf(s);
+      return {...s,data:[fractions[i],expectedAt(fractions[i])]};
+    })
+  });
+  byId('curveLegend').innerHTML = legend();
+  const perPath = rates.map(rate => Array.from(finalWins,wins => logGrowth(wins,flips,rate)));
+  byId('statistics').innerHTML = [1,2].map(i => {
+    const differences = perPath[0].map((g, j) => g - perPath[i][j]);
+    const {w,p,effect} = signedRank(differences);
+    const ordered = [...differences].sort((a,b) => a-b);
+    const median = (ordered[Math.floor((trials-1)/2)] + ordered[Math.floor(trials/2)]) / 2;
+    const winRate = differences.filter(d => d > 5e-13).length / trials;
+    const pText = p === null ? 'All ties' : (p < 1e-12 ? '&lt; 1e-12' : p.toPrecision(3)) +
+      (p < .05 ? ' · Significant' : '');
+    return '<tr><th scope="row">Kelly vs ' + strategies[i].name + '</th><td>' + w.toLocaleString() +
+      '</td><td>' + pText + '</td><td>' + (effect === null ? '—' : effect.toFixed(3)) +
+      '</td><td>' + (100*median).toFixed(4) + ' pp</td><td>' + percent(winRate,1) + '</td></tr>';
+  }).join('');
+}
+
+byId('setup').addEventListener('submit', event => {
+  event.preventDefault();
+  const inputs = Object.fromEntries([...new FormData(event.target)].map(([key,value]) => [key,Number(value)]));
+  const status = byId('status');
+  if (inputs.flips * inputs.trials > 5000000) {
+    status.className = 'error';
+    status.textContent = 'Reduce flips or trials to keep the run within 5 million simulated flips.';
+    return;
+  }
+  current = simulate(inputs);
+  selectedTrial = 0;
+  renderResults();
+  byId('results').hidden = false;
+  byId('empty').hidden = true;
+  byId('random').disabled = current.trials < 2;
+  status.className = '';
+  status.textContent = current.trials.toLocaleString() + ' trials completed · win/loss payout ' +
+    current.b.toLocaleString('en-US',{maximumSignificantDigits:4}) + ' to 1.';
+});
+
+byId('random').addEventListener('click', () => {
+  const offset = 1 + Math.floor(Math.random() * (current.trials - 1));
+  selectedTrial = (selectedTrial + offset) % current.trials;
+  renderTrial();
+});
+</script>
+</body>
+</html>
