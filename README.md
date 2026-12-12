@@ -1,7 +1,7 @@
 # How Much to Bet?
 
 By Sundarram Datla
-[Open the simulator](https://sundarramdatla.github.io/how-much-to-bet/)
+[Open the simulator](https://sundarramdatla.github.io/how-much-to-bet/how-much-to-bet.html)
 
 ## The question
 
